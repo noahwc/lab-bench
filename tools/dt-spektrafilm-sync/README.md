@@ -3,21 +3,31 @@
 Automates the film stock catalogue download and install from
 [Spektrafilm Pack Creator](https://piratenpanda.github.io/spektrafilm-stock-repo/#install).
 
-## Usage
+## Quickstart
 
 From the repository root:
 
 ```sh
-./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts                                            # install the full catalogue
-./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts --dry-run                                  # show the plan, change nothing
-./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts --stocks kodak_portra_400,cinestill_800t   # install a subset
+./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts --dry-run
+./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts
+```
+
+The first command prints the pack hash and paths without changing files. The
+second installs the full catalogue; restart darktable afterwards.
+
+## Usage
+
+For a subset:
+
+```sh
+./tools/dt-spektrafilm-sync/dt-spektrafilm-sync.ts --stocks kodak_portra_400,cinestill_800t
 ```
 
 Restart darktable after the run. A second run makes one request and prints
 `up to date`.
 
 The script is TypeScript run by Node directly. No dependency install or build
-step is required. Just have Node 22 or later installed.
+step is required; Node 22 or later is enough.
 
 ## Options
 
@@ -53,9 +63,9 @@ step is required. Just have Node 22 or later installed.
 
 ## Notes
 
-- darktable uses one pack for new edits at a time. A pack from this tool
-  replaces the darktable stocks for new edits. It does not add to them. An edit
-  that already records a pack keeps that pack.
+- darktable uses one pack for new edits. A pack from this tool replaces the
+  built-in stocks for those edits; it does not add to them. An edit that already
+  records a pack keeps that pack.
 - The tool does not delete old pack folders. Delete them by hand after you are
   sure that no edit uses them.
 - Pack format 3 and the `default_pack` line need darktable 5.7, or a mainline

@@ -1,0 +1,19 @@
+{
+  "tag_name": "nightly",
+  "name": "Darktable nightly build 20261207",
+  "published_at": "2026-12-07T00:44:22Z",
+  "assets": [
+    {
+      "name": "darktable-5.7.0+2556.ge577330ea3-arm64.dmg",
+      "browser_download_url": "https://example.test/darktable-arm64.dmg",
+      "size": 116472525,
+      "digest": "sha256:3d01baebfa495f9ec0f03650fdccc3e2bcb878807e30ce7a1276f605db3b7890"
+    },
+    {
+      "name": "darktable-5.7.0+2556.ge577330ea3-x86_64.dmg",
+      "browser_download_url": "https://example.test/darktable-x86_64.dmg",
+      "size": 92795715,
+      "digest": "sha256:24c83655af0d81c2f8cb78b97531a03bb6a650349b7fd49c1679080db675cbcb"
+    }
+  ]
+}

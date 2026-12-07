@@ -1,0 +1,24 @@
+{
+  "total_count": 3,
+  "incomplete_results": false,
+  "items": [
+    {
+      "number": 23390,
+      "title": "masks: avoid history_mutex/global_mutex deadlock on mask edits",
+      "user": { "login": "masterpiga" },
+      "html_url": "https://github.com/darktable-org/darktable/pull/23390"
+    },
+    {
+      "number": 23389,
+      "title": "Precision for basic module OpenCL code",
+      "user": { "login": "jenshannoschwalm" },
+      "html_url": "https://github.com/darktable-org/darktable/pull/23389"
+    },
+    {
+      "number": 23387,
+      "title": "Update Swedish translation",
+      "user": { "login": "yeager" },
+      "html_url": "https://github.com/darktable-org/darktable/pull/23387"
+    }
+  ]
+}

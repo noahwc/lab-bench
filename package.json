@@ -8,7 +8,7 @@
     "node": ">=22"
   },
   "scripts": {
-    "test": "node --test tools/dt-spektrafilm-sync/tests/ tools/photokit-darktable-sync/tests/",
+    "test": "node --test tools/dt-spektrafilm-sync/tests/ tools/photokit-darktable-sync/tests/ tools/dt-config-backup/tests/ tools/dt-nightly-update/tests/",
     "knip": "knip",
     "dup": "jscpd tools"
   },

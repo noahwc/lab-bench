@@ -1,0 +1,54 @@
+{
+  "ahead_by": 5,
+  "behind_by": 0,
+  "total_commits": 5,
+  "base_commit": {
+    "sha": "p0",
+    "commit": {
+      "message": "pixelpipe: don't convert an in-place converted input twice",
+      "committer": { "date": "2026-12-04T00:00:00Z" }
+    }
+  },
+  "commits": [
+    {
+      "sha": "s2",
+      "parents": [{ "sha": "d1" }],
+      "commit": {
+        "message": "Update Swedish translation",
+        "committer": { "date": "2026-12-05T18:20:31Z" }
+      }
+    },
+    {
+      "sha": "d1",
+      "parents": [{ "sha": "s1" }],
+      "commit": {
+        "message": "history: direct fix without a pull request\n\nSome body text.",
+        "committer": { "date": "2026-12-04T20:00:00Z" }
+      }
+    },
+    {
+      "sha": "s1",
+      "parents": [{ "sha": "m1" }],
+      "commit": {
+        "message": "Precision for basic module OpenCL code",
+        "committer": { "date": "2026-12-04T19:00:00Z" }
+      }
+    },
+    {
+      "sha": "m1",
+      "parents": [{ "sha": "p0" }, { "sha": "b1" }],
+      "commit": {
+        "message": "Merge pull request #23390 from masterpiga/mask-deadlock\n\nmasks: avoid history_mutex/global_mutex deadlock on mask edits",
+        "committer": { "date": "2026-12-04T18:00:00Z" }
+      }
+    },
+    {
+      "sha": "b1",
+      "parents": [{ "sha": "p0" }],
+      "commit": {
+        "message": "masks: avoid history_mutex/global_mutex deadlock on mask edits",
+        "committer": { "date": "2026-12-04T17:00:00Z" }
+      }
+    }
+  ]
+}

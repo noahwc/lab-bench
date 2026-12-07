@@ -10,30 +10,29 @@ The folder is named `photokit` for short, but the tool talks to Photos through
 its AppleScript scripting interface, not the PhotoKit framework, so it needs no
 PhotoKit entitlements.
 
-## Requirements
+## Quickstart
 
-- macOS with Apple Photos.
-- Node 22 or later. The script is TypeScript run by Node directly. No
-  dependency install or build step is required.
-- The Photos library that holds the album must be open in Photos.
-- The first run asks for permission to control Photos. Allow it in **System
-  Settings > Privacy & Security > Automation**.
-
-Quit darktable before you apply changes. darktable rewrites its sidecars and
-its database, so it must not be running while another tool edits the same
-files.
-
-## Usage
-
-From the repository root:
+From the repository root, with the Photos library open:
 
 ```sh
 ./tools/photokit-darktable-sync/photokit-darktable-sync.ts --album "Italy 2026" --source ~/Pictures/Italy --dry-run
 ./tools/photokit-darktable-sync/photokit-darktable-sync.ts --album "Italy 2026" --source ~/Pictures/Italy
 ```
 
-The album name must match exactly. A dry run prints the planned changes and
-writes nothing.
+The first command prints the planned sidecar changes. The second writes them.
+The album name must match exactly. Replace the album and source with your own.
+
+## Requirements
+
+- macOS with Apple Photos.
+- Node 22 or later. The script is TypeScript run by Node directly; no
+  dependency install or build step is required.
+- The Photos library that holds the album must be open in Photos.
+- The first run asks for permission to control Photos. Allow it in **System
+  Settings > Privacy & Security > Automation**.
+
+Quit darktable before applying changes. It rewrites its sidecars and database,
+so it must not run while another tool edits those files.
 
 ## Options
 
@@ -94,7 +93,7 @@ album, or renaming the album, does not remove tags that an earlier run wrote.
 A sidecar edit does not update an image that is already in darktable's
 database. After a run:
 
-1. Quit darktable first, before running this tool.
+1. Quit darktable before running this tool.
 2. Start darktable.
 3. For changed sidecars, enable **preferences > storage > look for updated XMP
    files on startup** if it is off. darktable then offers to reload the
@@ -108,12 +107,9 @@ and [storage preferences](https://docs.darktable.org/usermanual/5.6/en/preferenc
 ## Notes
 
 - The tool reads Photos through its scripting interface. It does not open the
-  Photos database, and it does not need `osxphotos` or ExifTool.
+  Photos database and does not need `osxphotos` or ExifTool.
 - iCloud-only images that are not on the Mac are still listed by Photos. If a
   source file is not present, the asset is reported as missing.
-- Album tags use the album's current name. Renaming the album leaves the old
-  tag in place, because source images outside the current album are not
-  processed.
 - The red colour label is darktable's label 0. If an album image is not a
   favourite, red is removed even if it was set by hand in darktable.
 

@@ -117,9 +117,9 @@ function declaredTables(cat: Catalogue): TableDecl[] {
     .sort((a, b) => (b.default ? 1 : 0) - (a.default ? 1 : 0));
 }
 
-// The pack identity from darktable-spektrafilm. Start with the catalogue seed.
-// Add one line for each declared table, in declaration order. Then add one line
-// for each profile, in file order.
+// The pack identity from darktable-spektrafilm: the catalogue seed, then one
+// line per declared table (in declaration order), then one per profile (in
+// file order).
 function computeHash(cat: Catalogue, decls: TableDecl[], stocks: Stock[]): string {
   let h = parseInt(cat.pack_hash_seed, 16) >>> 0;
   for (const d of decls) h = fnv(`\ntable=${d.identifier}:${d.kind}:${d.file}`, h);
@@ -354,9 +354,8 @@ function diffStocks(prev: Map<string, string>, stocks: Stock[]): Changes {
   return { added, changed, dropped };
 }
 
-// Find the pack that this run replaces. Use the pack that darktablerc names.
-// If there is none, use the newest other pack folder. An older darktable build
-// uses that folder.
+// The pack this run replaces: the one named in darktablerc, else the newest
+// other pack folder (which an older darktable build uses).
 function previousPackDir(packsDir: string, exclude: string, rcText: string): string | null {
   const key = RC_KEY.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   const named = rcText.match(new RegExp(`^${key}=([0-9a-f]{8})$`, 'm'));

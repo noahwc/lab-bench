@@ -609,9 +609,9 @@ function setBagValue(
   return { text: text.slice(0, el.innerStart) + newInner + text.slice(el.innerEnd), changed: true };
 }
 
-// darktable ignores dc:subject when lr:hierarchicalSubject exists. If we add a
-// hierarchy to a file that only has dc:subject, darktable would drop the old
-// tags on reload, so mirror them first.
+// darktable ignores dc:subject when lr:hierarchicalSubject exists. Adding a
+// hierarchy to a file with only dc:subject would drop its old tags on reload,
+// so mirror them first.
 function seedHierarchy(text: string): string {
   const d = findDesc(text);
   const dc = findElement(text, 'dc:subject', d.innerStart, d.innerEnd);
