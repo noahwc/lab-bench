@@ -13,4 +13,4 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: '26'
-      - run: node --test tests/
+      - run: node --test tools/dt-spektrafilm-sync/tests/ tools/photokit-darktable-sync/tests/
