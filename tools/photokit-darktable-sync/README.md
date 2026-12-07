@@ -6,6 +6,10 @@ the darktable XMP sidecars of the original image files.
 The Photos library is only read. The source JPEG and RAW files are never
 modified. Only the XMP sidecars next to them are updated.
 
+The folder is named `photokit` for short, but the tool talks to Photos through
+its AppleScript scripting interface, not the PhotoKit framework, so it needs no
+PhotoKit entitlements.
+
 ## Requirements
 
 - macOS with Apple Photos.
@@ -124,4 +128,6 @@ node --test tools/photokit-darktable-sync/tests/
 The tests run without Photos. They cover matching, XML patching, escaping,
 idempotence, backups, and refusal cases.
 
-Part of [lab-bench](../../README.md).
+## License
+
+[GPL-3.0](../../LICENSE). Part of [lab-bench](../../README.md).

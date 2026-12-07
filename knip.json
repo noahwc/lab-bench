@@ -1,0 +1,4 @@
+{
+  "entry": ["tools/*/*.ts", "tools/*/tests/*.test.ts"],
+  "project": ["tools/**/*.ts"]
+}

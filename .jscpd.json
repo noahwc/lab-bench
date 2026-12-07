@@ -1,0 +1,5 @@
+{
+  "ignore": ["**/fixtures/**", "**/node_modules/**"],
+  "format": ["typescript", "javascript"],
+  "minTokens": 50
+}

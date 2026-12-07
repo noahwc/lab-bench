@@ -8,9 +8,12 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: ['22', '26']
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v5
         with:
-          node-version: '26'
-      - run: node --test tools/dt-spektrafilm-sync/tests/ tools/photokit-darktable-sync/tests/
+          node-version: ${{ matrix.node }}
+      - run: npm test

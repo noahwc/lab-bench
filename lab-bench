@@ -1,0 +1,62 @@
+#!/usr/bin/env node
+'use strict';
+
+const fs = require('node:fs');
+const path = require('node:path');
+const { spawnSync } = require('node:child_process');
+
+const ROOT = __dirname;
+const TOOLS = path.join(ROOT, 'tools');
+
+const USAGE = `Use lab-bench to run the tools in this repository.
+
+usage: lab-bench <command> [args...]
+
+  list                 List the tools in tools/.
+  run <tool> [args...] Run tools/<tool>/<tool>.ts with the given arguments.
+  help                 Show this text. The -h and --help flags do the same.
+`;
+
+function toolNames() {
+  let names = [];
+  try {
+    for (const ent of fs.readdirSync(TOOLS, { withFileTypes: true })) {
+      if (!ent.isDirectory()) continue;
+      if (fs.existsSync(path.join(TOOLS, ent.name, `${ent.name}.ts`))) names.push(ent.name);
+    }
+  } catch {}
+  return names.sort();
+}
+
+function run(args) {
+  if (!args.length) throw new Error('run needs a tool name');
+  const name = args[0];
+  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(name)) throw new Error(`bad tool name: ${name}`);
+  const script = path.join(TOOLS, name, `${name}.ts`);
+  if (!fs.existsSync(script)) throw new Error(`unknown tool: ${name}. Run "lab-bench list".`);
+  const r = spawnSync(process.execPath, [script, ...args.slice(1)], { stdio: 'inherit' });
+  if (r.error) throw r.error;
+  return r.status === null ? 1 : r.status;
+}
+
+function main() {
+  const argv = process.argv.slice(2);
+  if (!argv.length || argv[0] === 'help' || argv[0] === '-h' || argv[0] === '--help') {
+    process.stdout.write(USAGE);
+    return 0;
+  }
+  if (argv[0] === 'list') {
+    const names = toolNames();
+    process.stdout.write(names.length ? `${names.join('\n')}\n` : 'no tools\n');
+    return 0;
+  }
+  if (argv[0] === 'run') return run(argv.slice(1));
+  throw new Error(`unknown command: ${argv[0]}`);
+}
+
+try {
+  process.exitCode = main();
+} catch (e) {
+  process.stderr.write(`lab-bench: ${e.message}\n`);
+  process.exitCode = 1;
+}

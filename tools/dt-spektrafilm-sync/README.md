@@ -76,4 +76,6 @@ node --test tools/dt-spektrafilm-sync/tests/
 The tests run against a saved catalogue in `tests/fixtures/`. The hash test
 checks that the recipe still produces the pack that the site offers.
 
-Part of [lab-bench](../../README.md).
+## License
+
+[GPL-3.0](../../LICENSE). Part of [lab-bench](../../README.md).
