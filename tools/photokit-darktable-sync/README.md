@@ -39,9 +39,11 @@ so it must not run while another tool edits those files.
 | option | effect |
 | --- | --- |
 | `--album NAME` | Read this Photos album. |
-| `--source DIR` | Search this folder, including subfolders, for the original images and their sidecars. |
+| `--source DIR` | Search this folder for the original images and their sidecars. |
+| `--recursive` | Also search subfolders of `--source`. The default reads only the top level. |
 | `--dry-run` | Show the plan and the issues. Change no files. |
 | `--force` | Write sidecars even while darktable runs. |
+| `--touch` | Refresh the modification time of every matched sidecar, including unchanged ones. |
 | `help` | Show the usage text. The `-h` and `--help` flags do the same. |
 
 ## What it writes
@@ -62,8 +64,13 @@ album, or renaming the album, does not remove tags that an earlier run wrote.
 ## Matching
 
 - A Photos asset is matched to a source file by original filename, ignoring
-  case. The folder is searched recursively.
-- A JPEG and a RAW file with the same name and folder are treated as one pair,
+  case. If no exact name matches, the same stem is tried without its extension,
+  so `.JPG`/`.JPEG` variants and a lone RAW counterpart still match. Stems that
+  span folders or do not form one file or one JPEG/RAW pair are reported as
+  ambiguous.
+- By default only the top level of `--source` is searched; add `--recursive`
+  to include subfolders.
+- A JPEG and a RAW file with the same stem and folder are treated as one pair,
   and both sidecars are updated.
 - Duplicate filenames in different folders, more than one file with the same
   stem, and album assets that disagree on favourite status are reported and
@@ -100,6 +107,11 @@ database. After a run:
    changed sidecars on the next start.
 4. For newly created sidecars, import the image as usual. darktable reads the
    sidecar during import.
+
+An unchanged sidecar is left alone. If darktable does not offer one that is
+already correct, rerun with `--touch` (or run `touch` on the file) so its
+modification time is newer than darktable's last write, then start darktable
+again.
 
 See the darktable manual for [sidecar files](https://docs.darktable.org/usermanual/5.6/en/overview/sidecar-files/)
 and [storage preferences](https://docs.darktable.org/usermanual/5.6/en/preferences-settings/storage/).

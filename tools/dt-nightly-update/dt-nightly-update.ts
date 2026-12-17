@@ -18,7 +18,6 @@ const UA = 'lab-bench';
 const DEFAULT_APP = '/Applications/darktable.app';
 const DEFAULT_CONFIG = path.join(os.homedir(), '.config/darktable');
 const MIN_MACOS = '15.0';
-const LISTED = 20;
 
 const USAGE = `Use dt-nightly-update to move a macOS darktable app to the latest nightly.
 
@@ -611,8 +610,7 @@ async function main(): Promise<number> {
   for (const pr of prs) lines.push(`  #${pr.number}  ${pr.title}${pr.author ? `  (${pr.author})` : ''}`);
   if (direct.length) {
     lines.push('', 'other commits');
-    for (const subject of direct.slice(0, LISTED)) lines.push(`  ${subject}`);
-    if (direct.length > LISTED) lines.push(`  (+${direct.length - LISTED} more)`);
+    for (const subject of direct) lines.push(`  ${subject}`);
   }
   lines.push('', `backup     ${path.join(configDir, 'backups')}`);
   process.stdout.write(`${lines.join('\n')}\n`);

@@ -8,7 +8,6 @@ const { spawnSync } = require('node:child_process');
 
 const TAG_ROOT = 'Apple Photos';
 const RED_LABEL = '0';
-const LISTED = 12;
 
 const JPEG_EXT = new Set(['.jpg', '.jpeg', '.jpe', '.jfif']);
 const RAW_EXT = new Set([
@@ -27,10 +26,15 @@ usage: photokit-darktable-sync --album NAME --source DIR [options]
                    must match exactly.
   --source DIR     The --source option sets the folder of original images to
                    search for matching files and sidecars.
+  --recursive      The --recursive option also searches subfolders of --source.
+                   The default reads only the top level.
   --dry-run        The --dry-run option shows the planned changes. It changes
                    no files.
   --force          The --force option writes sidecars even while darktable
                    runs.
+  --touch          The --touch option refreshes the modification time of every
+                   matched sidecar, including unchanged ones, so darktable
+                   offers it for reload.
   help             The word help shows this text. The -h and --help flags do
                    the same.
 
@@ -42,7 +46,6 @@ changed XMP files in darktable.
 /* ------------------------------------------------------------------- types */
 
 interface PhotoAsset {
-  id: string;
   filename: string;
   favorite: boolean;
 }
@@ -104,8 +107,10 @@ interface WriteError {
 interface Options {
   album: string | null;
   source: string | null;
+  recursive: boolean;
   dryRun: boolean;
   force: boolean;
+  touch: boolean;
   help: boolean;
 }
 
@@ -166,11 +171,21 @@ function expandHome(p: string): string {
 /* ------------------------------------------------------------------- cli */
 
 function parseArgs(argv: string[]): Options {
-  const opts: Options = { album: null, source: null, dryRun: false, force: false, help: false };
+  const opts: Options = {
+    album: null,
+    source: null,
+    recursive: false,
+    dryRun: false,
+    force: false,
+    touch: false,
+    help: false,
+  };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
-    if (a === '--dry-run') opts.dryRun = true;
+    if (a === '--recursive') opts.recursive = true;
+    else if (a === '--dry-run') opts.dryRun = true;
     else if (a === '--force') opts.force = true;
+    else if (a === '--touch') opts.touch = true;
     else if (a === '--help' || a === '-h' || a === 'help') opts.help = true;
     else {
       const eq = a.indexOf('=');
@@ -187,36 +202,56 @@ function parseArgs(argv: string[]): Options {
 
 /* ------------------------------------------------------------------- photos */
 
+const FIELD = '\u001F';
+const RECORD = '\u001E';
+
+function appleString(value: string): string {
+  return `"${value.replace(/\\/g, '\\\\').replace(/"/g, '\\"')}"`;
+}
+
 function photosScript(album: string): string {
-  return `
-(function () {
-  var ALBUM = ${JSON.stringify(album)};
-  var app = Application('Photos');
-  var albums = app.albums();
-  var found = [];
-  for (var i = 0; i < albums.length; i++) {
-    if (albums[i].name() === ALBUM) found.push(albums[i]);
-  }
-  if (found.length === 0) return JSON.stringify({ error: 'not-found' });
-  if (found.length > 1) return JSON.stringify({ error: 'ambiguous' });
-  var items = found[0].mediaItems();
-  var out = [];
-  for (var j = 0; j < items.length; j++) {
-    var it = items[j];
-    var rec = { id: '', filename: '', favorite: false };
-    try { rec.id = String(it.id()); } catch (e) {}
-    try { rec.filename = String(it.filename()); } catch (e) {}
-    try { rec.favorite = Boolean(it.favorite()); } catch (e) {}
-    out.push(rec);
-  }
-  return JSON.stringify({ items: out });
-})()
-`;
+  return `tell application "Photos"
+  set matches to (every album whose name is ${appleString(album)})
+  if (count of matches) is 0 then return "NOT_FOUND"
+  if (count of matches) > 1 then return "AMBIGUOUS"
+  set theAlbum to item 1 of matches
+  set theItems to (media items of theAlbum)
+  set fs to (ASCII character 31)
+  set rs to (ASCII character 30)
+  set out to {}
+  repeat with anItem in theItems
+    set fav to "false"
+    set fname to ""
+    try
+      set fav to (favorite of anItem as text)
+    end try
+    try
+      set fname to (filename of anItem)
+    end try
+    set end of out to (fav & fs & fname)
+  end repeat
+  set AppleScript's text item delimiters to rs
+  set joined to out as text
+  set AppleScript's text item delimiters to ""
+  return joined
+end tell`;
+}
+
+function parsePhotoRecords(raw: string): PhotoAsset[] {
+  if (!raw) return [];
+  return raw
+    .split(RECORD)
+    .map(record => {
+      const cut = record.indexOf(FIELD);
+      if (cut < 0) return null;
+      return { filename: record.slice(cut + 1), favorite: record.slice(0, cut) === 'true' };
+    })
+    .filter((asset): asset is PhotoAsset => Boolean(asset && asset.filename));
 }
 
 function readPhotosAlbum(album: string): PhotoAsset[] {
   if (process.platform !== 'darwin') throw new Error('Apple Photos is only available on macOS');
-  const r = spawnSync('osascript', ['-l', 'JavaScript', '-e', photosScript(album)], {
+  const r = spawnSync('osascript', ['-e', photosScript(album)], {
     encoding: 'utf8',
     maxBuffer: 64 * 1024 * 1024,
   });
@@ -230,20 +265,10 @@ function readPhotosAlbum(album: string): PhotoAsset[] {
         : `could not read Photos: ${msg}`
     );
   }
-  let out: { error?: string; items?: PhotoAsset[] };
-  try {
-    out = JSON.parse((r.stdout || '').trim() || '{}');
-  } catch {
-    throw new Error(`Photos returned unreadable output: ${(r.stdout || '').trim().slice(0, 200)}`);
-  }
-  if (out.error === 'not-found') throw new Error(`no album named "${album}"`);
-  if (out.error === 'ambiguous') throw new Error(`more than one album is named "${album}"`);
-  if (!Array.isArray(out.items)) throw new Error('Photos returned no item list');
-  return out.items.map(a => ({
-    id: typeof a.id === 'string' ? a.id : '',
-    filename: typeof a.filename === 'string' ? a.filename : '',
-    favorite: Boolean(a.favorite),
-  }));
+  const raw = (r.stdout || '').replace(/\r?\n$/, '');
+  if (raw === 'NOT_FOUND') throw new Error(`no album named "${album}"`);
+  if (raw === 'AMBIGUOUS') throw new Error(`more than one album is named "${album}"`);
+  return parsePhotoRecords(raw);
 }
 
 /* -------------------------------------------------------------------- source */
@@ -254,7 +279,7 @@ function kindOf(ext: string): 'jpeg' | 'raw' | 'other' {
   return 'other';
 }
 
-function indexSource(root: string): SourceFile[] {
+function indexSource(root: string, recursive = false): SourceFile[] {
   const out: SourceFile[] = [];
   const walk = (dir: string): void => {
     for (const ent of fs.readdirSync(dir, { withFileTypes: true })) {
@@ -263,7 +288,7 @@ function indexSource(root: string): SourceFile[] {
       const p = path.join(dir, ent.name);
       if (ent.isSymbolicLink()) continue;
       if (ent.isDirectory()) {
-        walk(p);
+        if (recursive) walk(p);
         continue;
       }
       if (!ent.isFile()) continue;
@@ -290,14 +315,15 @@ const groupKey = (f: SourceFile): string => path.join(f.dir, f.stem.toLowerCase(
 
 function matchAssets(assets: PhotoAsset[], files: SourceFile[]): MatchResult {
   const byName = new Map<string, SourceFile[]>();
-  const byGroup = new Map<string, SourceFile[]>();
+  const byStem = new Map<string, SourceFile[]>();
   for (const f of files) {
     const named = byName.get(f.name.toLowerCase());
     if (named) named.push(f);
     else byName.set(f.name.toLowerCase(), [f]);
-    const grouped = byGroup.get(groupKey(f));
-    if (grouped) grouped.push(f);
-    else byGroup.set(groupKey(f), [f]);
+    const stem = f.stem.toLowerCase();
+    const stemmed = byStem.get(stem);
+    if (stemmed) stemmed.push(f);
+    else byStem.set(stem, [f]);
   }
 
   const collected = new Map<string, { files: SourceFile[]; assets: PhotoAsset[]; favourites: boolean[] }>();
@@ -312,16 +338,30 @@ function matchAssets(assets: PhotoAsset[], files: SourceFile[]): MatchResult {
       ignored.push(a);
       continue;
     }
+
+    let group: SourceFile[];
     const hits = byName.get(a.filename.toLowerCase());
-    if (!hits || !hits.length) {
-      missing.push(a);
-      continue;
+    if (hits && hits.length) {
+      if (hits.length > 1) {
+        ambiguous.push({ name: a.filename, files: hits });
+        continue;
+      }
+      const stemmed = byStem.get(hits[0].stem.toLowerCase()) || [];
+      group = stemmed.filter(f => f.dir === hits[0].dir);
+    } else {
+      const stem = path.basename(a.filename, path.extname(a.filename)).toLowerCase();
+      const stemmed = byStem.get(stem) || [];
+      if (!stemmed.length) {
+        missing.push(a);
+        continue;
+      }
+      if (new Set(stemmed.map(f => f.dir)).size > 1) {
+        ambiguous.push({ name: a.filename, files: stemmed });
+        continue;
+      }
+      group = stemmed;
     }
-    if (hits.length > 1) {
-      ambiguous.push({ name: a.filename, files: hits });
-      continue;
-    }
-    const group = byGroup.get(groupKey(hits[0])) || [hits[0]];
+
     if (group.length > 2) {
       ambiguous.push({ name: a.filename, files: group });
       continue;
@@ -333,7 +373,7 @@ function matchAssets(assets: PhotoAsset[], files: SourceFile[]): MatchResult {
         continue;
       }
     }
-    const key = groupKey(hits[0]);
+    const key = groupKey(group[0]);
     const entry = collected.get(key);
     if (entry) {
       entry.assets.push(a);
@@ -765,20 +805,33 @@ function writeAtomic(file: string, text: string): void {
   }
 }
 
-function applyPlan(plans: SidecarPlan[]): {
+function applyPlan(plans: SidecarPlan[], touch = false): {
   written: number;
   created: number;
   updated: number;
   backups: number;
+  touched: number;
   errors: WriteError[];
 } {
   let written = 0;
   let created = 0;
   let updated = 0;
   let backups = 0;
+  let touched = 0;
   const errors: WriteError[] = [];
+  const now = new Date();
   for (const p of plans) {
-    if (!p.changed) continue;
+    if (!p.changed) {
+      if (touch) {
+        try {
+          fs.utimesSync(p.path, now, now);
+          touched++;
+        } catch (e) {
+          errors.push({ path: p.path, error: (e as Error).message });
+        }
+      }
+      continue;
+    }
     try {
       if (p.exists) {
         const bak = `${p.path}.bak`;
@@ -798,7 +851,7 @@ function applyPlan(plans: SidecarPlan[]): {
       errors.push({ path: p.path, error: (e as Error).message });
     }
   }
-  return { written, created, updated, backups, errors };
+  return { written, created, updated, backups, touched, errors };
 }
 
 function darktableRunning(): boolean {
@@ -839,7 +892,7 @@ function main(): number {
   }
 
   const assets = readPhotosAlbum(album);
-  const files = indexSource(source);
+  const files = indexSource(source, opts.recursive);
   const m = matchAssets(assets, files);
   const { plans, errors: planErrors } = buildSidecarPlans(m.matches, album);
 
@@ -851,45 +904,39 @@ function main(): number {
 
   const lines: string[] = [
     `album      ${album}, ${assets.length} items`,
-    `source     ${source}, ${files.length} image files`,
+    `source     ${source}, ${files.length} image files${opts.recursive ? ' (recursive)' : ''}`,
     `matched    ${matchedAssets} items, ${plans.length} sidecars`,
     `changes    ${updated} update, ${created} create, ${unchanged} unchanged`,
   ];
 
-  for (const p of changed.slice(0, LISTED)) {
+  for (const p of changed) {
     lines.push(`           ${changeLabel(p).padEnd(14)} ${rel(p.path, source)}`);
   }
-  if (changed.length > LISTED) lines.push(`           (+${changed.length - LISTED} more)`);
 
   if (m.missing.length) {
-    const names = m.missing.slice(0, LISTED).map(a => a.filename);
-    const more = m.missing.length > LISTED ? ` (+${m.missing.length - LISTED} more)` : '';
     lines.push(`missing    ${m.missing.length} items have no source file`);
-    lines.push(`           ${names.join(', ')}${more}`);
+    for (const a of m.missing) lines.push(`           ${a.filename}`);
   }
   if (m.ignored.length) {
     lines.push(`ignored    ${m.ignored.length} items are not still images`);
   }
   if (m.ambiguous.length) {
     lines.push(`ambiguous  ${m.ambiguous.length} items`);
-    for (const a of m.ambiguous.slice(0, LISTED)) {
+    for (const a of m.ambiguous) {
       lines.push(`           ${a.name}: ${a.files.map(f => rel(f.path, source)).join(', ')}`);
     }
-    if (m.ambiguous.length > LISTED) lines.push(`           (+${m.ambiguous.length - LISTED} more)`);
   }
   if (m.conflicts.length) {
     lines.push(`conflict   ${m.conflicts.length} items`);
-    for (const c of m.conflicts.slice(0, LISTED)) {
+    for (const c of m.conflicts) {
       lines.push(`           ${c.name}: favourites disagree (${c.favourites.join(' / ')})`);
     }
-    if (m.conflicts.length > LISTED) lines.push(`           (+${m.conflicts.length - LISTED} more)`);
   }
   if (planErrors.length) {
     lines.push(`unsafe     ${planErrors.length} sidecars`);
-    for (const e of planErrors.slice(0, LISTED)) {
+    for (const e of planErrors) {
       lines.push(`           ${rel(e.path, source)}: ${e.error}`);
     }
-    if (planErrors.length > LISTED) lines.push(`           (+${planErrors.length - LISTED} more)`);
   }
 
   const failed = m.ambiguous.length + m.conflicts.length + planErrors.length;
@@ -906,14 +953,17 @@ function main(): number {
     return 1;
   }
 
-  const w = applyPlan(plans);
+  const w = applyPlan(plans, opts.touch);
   lines.push('');
   lines.push(
     `wrote      ${w.written} sidecars (${w.created} created, ${w.updated} updated, ${w.backups} backed up)`
   );
+  if (opts.touch) {
+    lines.push(`touched    ${w.touched} unchanged sidecars (refreshed for darktable reload)`);
+  }
   if (w.errors.length) {
     lines.push(`write      ${w.errors.length} errors`);
-    for (const e of w.errors.slice(0, LISTED)) {
+    for (const e of w.errors) {
       lines.push(`           ${rel(e.path, source)}: ${e.error}`);
     }
   }
@@ -927,6 +977,7 @@ module.exports = {
   expandHome,
   parseArgs,
   photosScript,
+  parsePhotoRecords,
   indexSource,
   matchAssets,
   escapeXml,
