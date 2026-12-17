@@ -384,16 +384,13 @@ function previousPackDir(packsDir: string, exclude: string, rcText: string): str
   return best;
 }
 
-const LISTED = 8;
-
 function changeLines({ added, changed, dropped }: Changes, from: string): string[] {
   const out = [
     `changes    ${added.length} new, ${changed.length} changed, ${dropped.length} dropped (from ${path.basename(from)})`,
   ];
   const list = (sym: string, items: (Stock | string)[]): void => {
-    const names = items.slice(0, LISTED).map(x => (typeof x === 'string' ? x : x.name));
-    const more = items.length > LISTED ? ` (+${items.length - LISTED} more)` : '';
-    out.push(`         ${sym} ${names.join(', ')}${more}`);
+    const names = items.map(x => (typeof x === 'string' ? x : x.name));
+    out.push(`         ${sym} ${names.join(', ')}`);
   };
   if (added.length) list('+', added);
   if (changed.length) list('~', changed);
